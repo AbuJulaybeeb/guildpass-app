@@ -22,6 +22,7 @@ import { canManageMembers } from "@/lib/permissions";
 import { useEffect, useState, useRef } from "react";
 import { useOptimisticMutation } from "@/lib/hooks/useOptimisticMutation";
 import { readApiResult } from "@/lib/api-client";
+import { MEMBER_ROLES } from "@/lib/validation/mutations";
 
 export default function MembersPage() {
   const session = useSession();
@@ -132,15 +133,20 @@ export default function MembersPage() {
     }
   };
 
-  const handleChangeRole = (id: string) => {
-    const role = prompt("Enter new role (e.g., admin, member, contributor):");
-    if (role) {
-      const member = members.find(m => m.id === id);
-      if (member) {
-        const newRoles = [...new Set([...member.roles, role])];
-        updateMutation.mutate({ id, data: { roles: newRoles } });
-      }
-    }
+  const handleRemoveRole = (id: string, roleToRemove: string) => {
+    const member = members.find((m) => m.id === id);
+    if (!member) return;
+    const newRoles = (member.roles ?? []).filter((r) => r !== roleToRemove);
+    updateMutation.mutate({ id, data: { roles: newRoles } });
+  };
+
+  const handleAddRole = (id: string, roleToAdd: string) => {
+    const member = members.find((m) => m.id === id);
+    if (!member) return;
+    const currentRoles = member.roles ?? [];
+    if (currentRoles.includes(roleToAdd)) return;
+    const newRoles = [...currentRoles, roleToAdd];
+    updateMutation.mutate({ id, data: { roles: newRoles } });
   };
 
   return (
@@ -284,17 +290,45 @@ setMembers((prev) => [safeMember, ...prev]);
                       <StatusBadge status={member.status} />
                     </td>
                     <td className="px-6 py-4 text-slate-600">
-                      {(member.roles ?? []).map((role) => (
-                        <span
-                          key={role}
-                          className="mr-2 px-2 py-1 bg-slate-100 rounded text-xs"
-                        >
-                          {role}
-                        </span>
-                      ))}
-                      {(member.roles ?? []).length === 0 && (
-                        <span className="text-slate-400 text-xs italic">None</span>
-                      )}
+                      <div className="flex flex-wrap gap-2 items-center">
+                        {(member.roles ?? []).map((role) => (
+                          <span
+                            key={role}
+                            className="flex items-center gap-1 px-2 py-1 bg-slate-100 rounded text-xs"
+                          >
+                            {role}
+                            {canWrite && !isPending && (
+                              <button
+                                onClick={() => handleRemoveRole(member.id, role)}
+                                className="text-slate-400 hover:text-red-500"
+                                title={`Remove ${role} role`}
+                              >
+                                ×
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                        {(member.roles ?? []).length === 0 && (
+                          <span className="text-slate-400 text-xs italic">None</span>
+                        )}
+                        {canWrite && !isPending && (
+                          <select
+                            className="text-xs bg-slate-50 border border-slate-200 rounded px-1 py-1 cursor-pointer outline-none focus:ring-1 focus:ring-violet-500"
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAddRole(member.id, e.target.value);
+                                e.target.value = "";
+                              }
+                            }}
+                            defaultValue=""
+                          >
+                            <option value="" disabled>+ Role</option>
+                            {MEMBER_ROLES.filter(r => !(member.roles ?? []).includes(r)).map(r => (
+                              <option key={r} value={r}>{r}</option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-slate-600">
                       {new Date(member.lastActive).toLocaleDateString()}
@@ -302,16 +336,6 @@ setMembers((prev) => [safeMember, ...prev]);
                     {canWrite && (
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <button
-                            id={`btn-change-role-member-${member.id}`}
-                            onClick={() => handleChangeRole(member.id)}
-                            disabled={isPending}
-                            className="text-xs text-slate-600 hover:text-violet-600 font-medium transition-colors disabled:opacity-50"
-                            title={`Change role for ${member.name}`}
-                          >
-                            Change Role
-                          </button>
-                          <span className="text-slate-300">·</span>
                           <button
                             id={`btn-remove-member-${member.id}`}
                             onClick={() => handleRemove(member.id)}

@@ -16,7 +16,7 @@ type MemberUpdateInput = Partial<Omit<Member, "id">>;
 
 const PASS_STATUSES = ["active", "inactive", "draft"] as const;
 const MEMBER_STATUSES = ["active", "inactive", "pending"] as const;
-const MEMBER_ROLES = ["admin", "member", "contributor"] as const;
+export const MEMBER_ROLES = ["admin", "member", "contributor"] as const;
 const SERVER_OWNED_FIELDS = ["id", "createdAt"] as const;
 const WALLET_ADDRESS_PATTERN = /^0x[a-fA-F0-9]{40}$/;
 
